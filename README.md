@@ -41,6 +41,25 @@ python -m venv .venv
 .venv\Scripts\uvicorn.exe src.api:app                      # REST API, docs at /docs
 ```
 
+## Deploy a public demo (Streamlit Community Cloud + Neon)
+
+Streamlit Cloud cannot run Docker, so the database lives on a free hosted PostgreSQL (Neon).
+
+1. Create a Neon project and copy its connection string (the owner role, `?sslmode=require`).
+2. Load schema, data and a read-only role with a fresh password (no `psql` needed):
+   ```powershell
+   .venv\Scripts\python.exe db\load_remote.py "postgresql://<owner>:<password>@<host>/neondb?sslmode=require"
+   ```
+   The script verifies the role can read but not write, then prints `DATABASE_URL_RO`.
+3. On [share.streamlit.io](https://share.streamlit.io): **Create app** → this repo, branch `main`, file `app.py`,
+   Python 3.12, and these **Secrets**:
+   ```toml
+   GEMINI_API_KEY = "..."
+   DATABASE_URL_RO = "postgresql://analyst_ro:...@.../neondb?sslmode=require"
+   DEMO_MODE = "1"
+   ```
+   Demo mode limits questions per session and per day so the free LLM quota is not exhausted.
+
 ## Evaluation
 
 ```powershell

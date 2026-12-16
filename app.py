@@ -1,10 +1,31 @@
-"""Giao diện chat cho trợ lý phân tích dữ liệu.  Chạy:  streamlit run app.py"""
+"""Giao diện chat cho trợ lý phân tích dữ liệu.  Chạy:  streamlit run app.py
+
+Bản demo công khai (Streamlit Community Cloud): đặt DEMO_MODE = "1", GEMINI_API_KEY và
+DATABASE_URL_RO (PostgreSQL trên cloud, xem db/load_remote.py) trong Secrets.
+"""
+
+import datetime
+import os
 
 import pandas as pd
 import streamlit as st
 
-from src.agents import ask
-from src.llm import QuotaExhausted
+# Secrets của Streamlit Cloud -> biến môi trường, PHẢI chạy trước khi import src (src.config đọc env)
+try:
+    for key, value in st.secrets.items():
+        if isinstance(value, (str, int, float, bool)):
+            os.environ.setdefault(key, str(value))
+except Exception:  # chạy trên máy, không có secrets.toml
+    pass
+
+from src.agents import ask  # noqa: E402
+from src.llm import QuotaExhausted  # noqa: E402
+
+DEMO = os.getenv("DEMO_MODE") == "1"
+REPO_URL = os.getenv("REPO_URL", "https://github.com/vietank62/text2sql-analyst")
+SESSION_LIMIT = int(os.getenv("DEMO_SESSION_QUESTIONS", "6"))
+# Mỗi câu tốn 2-3 lượt gọi Gemini; gói miễn phí khoảng 20 lượt/ngày cho mỗi mô hình
+DAILY_LIMIT = int(os.getenv("DEMO_DAILY_QUESTIONS", "25"))
 
 st.set_page_config(page_title="Trợ lý phân tích dữ liệu", page_icon="📊", layout="wide")
 st.title("📊 Trợ lý phân tích dữ liệu bán lẻ")
@@ -45,6 +66,29 @@ def show(result: dict) -> None:
                                    for s in trace.get("spans", [])]), hide_index=True)
 
 
+@st.cache_resource
+def daily_counter() -> dict:
+    """Đếm câu hỏi trong ngày, dùng chung cho mọi người xem bản demo."""
+    return {"date": datetime.date.today(), "count": 0}
+
+
+def blocked_reason() -> str | None:
+    if not DEMO:
+        return None
+    counter = daily_counter()
+    if counter["date"] != datetime.date.today():
+        counter.update(date=datetime.date.today(), count=0)
+    if counter["count"] >= DAILY_LIMIT:
+        return "Bản demo đã hết lượt hỏi hôm nay (để không vượt hạn mức API miễn phí). Hãy quay lại vào ngày mai."
+    if st.session_state.get("asked", 0) >= SESSION_LIMIT:
+        return f"Mỗi phiên demo được hỏi {SESSION_LIMIT} câu. Tải lại trang để bắt đầu phiên mới."
+    return None
+
+
+if DEMO:
+    st.info(f"**Bản demo** trên dữ liệu bán lẻ giả lập (6.000 đơn hàng, 2024–2025). Mỗi phiên hỏi được "
+            f"{SESSION_LIMIT} câu. Mã nguồn và kết quả đánh giá: [GitHub]({REPO_URL})")
+
 st.session_state.setdefault("messages", [])
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
@@ -53,8 +97,14 @@ for message in st.session_state.messages:
 if not st.session_state.messages:
     st.markdown("**Thử hỏi:** " + " · ".join(EXAMPLES))
 
-question = st.chat_input("Hỏi về doanh thu, sản phẩm, khách hàng, chi nhánh...")
+reason = blocked_reason()
+if reason:
+    st.warning(reason)
+question = st.chat_input("Hỏi về doanh thu, sản phẩm, khách hàng, chi nhánh...", disabled=bool(reason))
 if question:
+    if DEMO:
+        daily_counter()["count"] += 1
+        st.session_state.asked = st.session_state.get("asked", 0) + 1
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
         st.markdown(question)
@@ -68,3 +118,5 @@ if question:
                 result = {"error": str(error), "answer": f"Có lỗi: {error}"}
         show(result)
     st.session_state.messages.append({"role": "assistant", "result": result})
+    if blocked_reason():
+        st.rerun()  # khoá ô nhập ngay sau câu cuối cùng

@@ -8,7 +8,7 @@ from .config import DATABASE_URL_RO, MAX_ROWS
 
 
 def connect(url: str = DATABASE_URL_RO) -> psycopg.Connection:
-    conn = psycopg.connect(url, connect_timeout=5)
+    conn = psycopg.connect(url, connect_timeout=15)  # Neon cần vài giây để "thức dậy" sau khi ngủ
     conn.read_only = True  # thêm một lớp bảo vệ ngoài quyền của vai trò
     return conn
 
