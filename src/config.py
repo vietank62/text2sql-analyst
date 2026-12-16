@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Agent chỉ dùng vai trò chỉ đọc; vai trò quản trị chỉ dùng khi đánh giá (chạy SQL chuẩn).
-DATABASE_URL_RO = os.getenv("DATABASE_URL_RO", "postgresql://analyst_ro:analyst_ro@localhost:5432/retail")
+DATABASE_URL_RO = os.getenv("DATABASE_URL_RO", "postgresql://analyst_ro:analyst_ro@localhost:15432/retail")
 MAX_ROWS = int(os.getenv("MAX_ROWS", "200"))
 MAX_ATTEMPTS = int(os.getenv("MAX_SQL_ATTEMPTS", "3"))  # sinh SQL tối đa 3 lần (1 lần đầu + 2 lần sửa)
 
