@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16
+    container_name: retail-db
+    environment:
+      POSTGRES_DB: retail
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_local_only}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # chỉ mở trên máy mình
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro    # tạo bảng, nạp dữ liệu, tạo vai trò chỉ đọc
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d retail"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

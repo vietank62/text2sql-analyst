@@ -1,0 +1,11 @@
+langgraph
+psycopg[binary]
+sqlglot
+google-genai
+python-dotenv
+fastapi
+uvicorn
+streamlit
+pandas
+langfuse
+pytest
